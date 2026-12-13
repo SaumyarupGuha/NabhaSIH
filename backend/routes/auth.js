@@ -3,19 +3,66 @@ const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const User = require('../models/User');
 const { auth } = require('../middleware/auth');
+const { getJwtSecret } = require('../config/env');
+const { ensureShowcaseEnvironment } = require('../services/guestShowcase');
+const showcaseStore = require('../services/showcaseStore');
 
 const router = express.Router();
 
 // Generate JWT token
 const generateToken = (userId) => {
-  return jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign({ userId }, getJwtSecret(), { expiresIn: '7d' });
+};
+
+const serializeAuthUser = (user) => {
+  const payload = {
+    _id: user._id,
+    id: user._id,
+    name: user.fullName,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    village: user.village,
+    isVerified: user.isVerified
+  };
+  if (user.selectedPharmacy) {
+    payload.selectedPharmacy = user.selectedPharmacy;
+  }
+  return payload;
 };
 
 // Register
 router.post('/register', async (req, res) => {
   try {
-    console.log('Registration data:', req.body);
     const { firstName, lastName, email, phone, password, role, village, age, gender, license, specialization, hospital, consultationFee, availableDays, selectedPharmacy } = req.body;
+
+    if (!showcaseStore.isDatabaseConnected()) {
+      const result = showcaseStore.registerFallbackUser({
+        firstName,
+        lastName,
+        email,
+        phone,
+        role,
+        village,
+        age,
+        gender,
+        license,
+        specialization,
+        hospital,
+        consultationFee,
+        availableDays: availableDays || [],
+        selectedPharmacy
+      });
+      if (result.conflict) {
+        return res.status(400).json({ message: result.conflict });
+      }
+      const token = generateToken(result.user._id);
+      return res.status(201).json({
+        message: 'User registered successfully',
+        token,
+        user: serializeAuthUser(result.user)
+      });
+    }
 
     // Check if user already exists
     const existingUser = await User.findOne({ 
@@ -84,15 +131,7 @@ router.post('/register', async (req, res) => {
     res.status(201).json({
       message: 'User registered successfully',
       token,
-      user: {
-        id: user._id,
-        name: user.fullName,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        village: user.village,
-        isVerified: user.isVerified
-      }
+      user: serializeAuthUser(user)
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -113,6 +152,19 @@ router.post('/login', [
     }
 
     const { contact, password, role } = req.body;
+
+    if (!showcaseStore.isDatabaseConnected()) {
+      const user = showcaseStore.findUserByContactAndRole(contact, role);
+      if (!user || (user.password && user.password !== password)) {
+        return res.status(400).json({ message: 'Invalid credentials' });
+      }
+      const token = generateToken(user._id);
+      return res.json({
+        message: 'Login successful',
+        token,
+        user: serializeAuthUser(user)
+      });
+    }
 
     // Find user by phone or email
     const user = await User.findOne({
@@ -142,15 +194,7 @@ router.post('/login', [
     res.json({
       message: 'Login successful',
       token,
-      user: {
-        id: user._id,
-        name: user.fullName,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        village: user.village,
-        isVerified: user.isVerified
-      }
+      user: serializeAuthUser(user)
     });
   } catch (error) {
     console.error('Login error:', error);
@@ -161,16 +205,35 @@ router.post('/login', [
 // Get current user
 router.get('/me', auth, async (req, res) => {
   res.json({
-    user: {
-      id: req.user._id,
-      name: req.user.fullName,
-      email: req.user.email,
-      phone: req.user.phone,
-      role: req.user.role,
-      village: req.user.village,
-      isVerified: req.user.isVerified
-    }
+    user: serializeAuthUser(req.user)
   });
+});
+
+// 1-click Guest Showcase login with seeded clinical records
+router.post('/guest-login', async (req, res) => {
+  try {
+    const role = String(req.body?.role || 'patient').trim().toLowerCase();
+    if (!['patient', 'doctor', 'pharmacist'].includes(role)) {
+      return res.status(400).json({ message: 'Invalid showcase role. Choose patient, doctor, or pharmacist.' });
+    }
+
+    const { activeUser, showcasePatientId, showcaseDoctorId } = await ensureShowcaseEnvironment(role);
+    const token = generateToken(activeUser._id);
+
+    res.json({
+      message: `Guest ${role} showcase session ready`,
+      token,
+      user: serializeAuthUser(activeUser),
+      showcase: {
+        role,
+        patientId: showcasePatientId,
+        doctorId: showcaseDoctorId
+      }
+    });
+  } catch (error) {
+    console.error('Guest showcase login error:', error);
+    res.status(500).json({ message: 'Failed to prepare guest showcase account' });
+  }
 });
 
 module.exports = router;

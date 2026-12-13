@@ -5,7 +5,8 @@ import { Button } from './ui/Button';
 import { LanguageDropdown } from './LanguageDropdown';
 import { FloatingAlerts } from './FloatingAlerts';
 import { useAuth } from '../context/AuthContext';
-import { Heart, Menu, X, User, LogOut } from 'lucide-react';
+import { Menu, X, User, LogOut, Bot } from 'lucide-react';
+import { NabhaLogo } from './NabhaLogo';
 
 export function Navigation() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -19,6 +20,7 @@ export function Navigation() {
     if (!user) {
       return [
         ...baseItems,
+        { href: "/ai-assistant", label: "AI Assistant" },
         { href: "/consultations", label: t('nav.consultations') },
         { href: "/pharmacies", label: t('nav.pharmacies') },
         { href: "/hospitals", label: t('nav.hospitals') },
@@ -30,13 +32,16 @@ export function Navigation() {
         return [
           ...baseItems,
           { href: "/patient", label: t('nav.myDashboard') },
+          { href: "/ai-assistant", label: "AI Assistant" },
           { href: "/consultations", label: t('nav.consultations') },
           { href: "/pharmacies", label: t('nav.pharmacies') },
+          { href: "/hospitals", label: t('nav.hospitals') },
         ];
       case "doctor":
         return [
           ...baseItems,
           { href: "/hospital-dashboard", label: t('nav.doctorDashboard') },
+          { href: "/ai-assistant", label: "AI Assistant" },
           { href: "/doctor-consultations", label: "Online Consultations" },
           { href: "/hospitals", label: t('nav.hospitals') },
         ];
@@ -44,6 +49,7 @@ export function Navigation() {
         return [
           ...baseItems,
           { href: "/pharmacy-dashboard", label: t('nav.pharmacyDashboard') },
+          { href: "/pharmacies", label: t('nav.pharmacies') },
         ];
       case "admin":
         return [
@@ -60,27 +66,38 @@ export function Navigation() {
   const navigationItems = getNavigationItems();
 
   return (
-    <nav className="bg-card border-b border-border sticky top-0 z-50">
+    <nav className="bg-card/95 backdrop-blur border-b border-border sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          <Link to="/" className="flex items-center gap-2 font-bold text-xl text-primary">
-            <img src="/nabha_logo.png" className="h-12 w-auto" alt="Nabha Health Logo"/>
-            <span>Nabha Health</span>
+        <div className="flex justify-between items-center h-16 gap-2">
+          <Link to="/" className="flex items-center gap-2.5 font-bold text-lg text-primary shrink-0">
+            <NabhaLogo className="h-9 w-9 shrink-0" />
+            <div className="leading-tight">
+              <span className="block tracking-tight text-foreground">Nabha Health</span>
+              <span className="hidden sm:block text-[11px] font-medium text-muted-foreground">
+                Telemedicine &amp; Care
+              </span>
+            </div>
           </Link>
 
-          <div className="flex-1 flex justify-center">
-            <div className="hidden md:flex items-center gap-6">
-              {navigationItems.map((item) => (
-                <Link
-                  key={item.href}
-                  to={item.href}
-                  className={`text-foreground hover:text-primary transition-colors font-medium ${
-                    location.pathname === item.href ? 'text-primary' : ''
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              ))}
+          <div className="flex-1 flex justify-center min-w-0">
+            <div className="hidden md:flex items-center gap-1">
+              {navigationItems.map((item) => {
+                const active = location.pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    className={`px-3 py-1.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors ${
+                      active
+                        ? 'bg-secondary text-secondary-foreground font-semibold'
+                        : 'text-foreground/80 hover:text-primary hover:bg-muted/70'
+                    }`}
+                  >
+                    {item.href === '/ai-assistant' && <Bot className="inline h-3.5 w-3.5 mr-1 -mt-0.5" />}
+                    {item.label}
+                  </Link>
+                );
+              })}
             </div>
           </div>
 

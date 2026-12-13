@@ -35,11 +35,38 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('user', JSON.stringify(user));
       setUser(user);
       
-      return { success: true };
+      return { success: true, user };
     } catch (error) {
       return { 
         success: false, 
         error: error.response?.data?.message || 'Login failed' 
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const guestLogin = async (role) => {
+    try {
+      setIsLoading(true);
+      sessionStorage.removeItem('nabha_guest_ai_threads');
+      const response = await authAPI.guestLogin(role);
+      const { token, user: rawGuest, showcase } = response.data;
+      const guestUser = {
+        ...rawGuest,
+        isGuest: true,
+        sessionNonce: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      };
+
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(guestUser));
+      setUser(guestUser);
+
+      return { success: true, user: guestUser, showcase };
+    } catch (error) {
+      return {
+        success: false,
+        error: error.response?.data?.message || 'Guest showcase login failed',
       };
     } finally {
       setIsLoading(false);
@@ -57,7 +84,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('user', JSON.stringify(user));
       setUser(user);
       
-      return { success: true };
+      return { success: true, user };
     } catch (error) {
       console.error('Registration error:', error.response?.data || error.message);
       let errorMessage = 'Registration failed';
@@ -82,12 +109,14 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    sessionStorage.removeItem('nabha_guest_ai_threads');
     setUser(null);
   };
 
   const value = {
     user,
     login,
+    guestLogin,
     register,
     logout,
     isLoading

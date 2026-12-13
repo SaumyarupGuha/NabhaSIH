@@ -16,10 +16,42 @@ export default function LoginPage() {
     role: ''
   });
   const [error, setError] = useState('');
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const { login } = useAuth();
+  const { login, guestLogin } = useAuth();
   const navigate = useNavigate();
+
+  const navigateByRole = (role) => {
+    switch (role) {
+      case 'patient':
+        navigate('/patient');
+        break;
+      case 'doctor':
+        navigate('/hospital-dashboard');
+        break;
+      case 'pharmacist':
+        navigate('/pharmacy-dashboard');
+        break;
+      case 'admin':
+        navigate('/admin');
+        break;
+      default:
+        navigate('/');
+    }
+  };
+
+  const handleGuestShowcase = async (role) => {
+    setError('');
+    setLoading(true);
+    const result = await guestLogin(role);
+    if (result.success) {
+      navigateByRole(result.user?.role || role);
+    } else {
+      setError(result.error);
+    }
+    setLoading(false);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -29,12 +61,7 @@ export default function LoginPage() {
     const result = await login(formData);
     
     if (result.success) {
-      // Redirect based on user role
-      if (formData.role === 'admin') {
-        navigate('/admin');
-      } else {
-        navigate('/');
-      }
+      navigateByRole(result.user?.role || formData.role);
     } else {
       setError(result.error);
     }
@@ -52,9 +79,9 @@ export default function LoginPage() {
     <div className="min-h-screen bg-background">
       <Navigation />
 
-      <div className="flex items-center justify-center px-4 py-12">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
+      <div className="max-w-5xl mx-auto px-4 py-10 grid md:grid-cols-12 gap-6 items-start">
+        <Card className="md:col-span-7">
+          <CardHeader>
             <CardTitle className="text-2xl font-bold">Login</CardTitle>
             <CardDescription>Access your account on Nabha Telemedicine Platform</CardDescription>
           </CardHeader>
@@ -154,27 +181,31 @@ export default function LoginPage() {
                   <input type="checkbox" className="rounded border-border" />
                   <span>Remember me</span>
                 </label>
-                <Link to="/forgot-password" className="text-primary hover:underline">
+                <button
+                  type="button"
+                  onClick={() => setShowForgotHelp((prev) => !prev)}
+                  className="text-primary hover:underline font-medium"
+                >
                   Forgot password?
-                </Link>
+                </button>
               </div>
+
+              {showForgotHelp && (
+                <aside
+                  role="status"
+                  className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900"
+                >
+                  Contact your Nabha PHC clinic administrator or call the clinic helpline (108 / Nabha Civil Hospital desk) to reset your password.
+                </aside>
+              )}
 
               <Button type="submit" className="w-full" disabled={loading}>
                 <LogIn className="mr-2 h-4 w-4" />
                 {loading ? 'Logging in...' : 'Login'}
               </Button>
 
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t border-border" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-background px-2 text-muted-foreground">Or</span>
-                </div>
-              </div>
-
-              <div className="text-center text-sm">
-                Don't have an account?{' '}
+              <div className="text-center text-sm pt-2 border-t border-border">
+                Don&apos;t have an account?{' '}
                 <Link to="/signup" className="text-primary hover:underline font-medium">
                   Sign up here
                 </Link>
@@ -182,6 +213,67 @@ export default function LoginPage() {
             </form>
           </CardContent>
         </Card>
+
+        <section aria-label="AI Guest Showcase Login" className="md:col-span-5 rounded-xl border border-primary/25 bg-card p-5 space-y-3 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-foreground">
+              1-Click AI Guest Showcase
+            </h2>
+            <span className="text-[11px] rounded-full bg-secondary border border-primary/20 px-2.5 py-0.5 text-secondary-foreground font-semibold">
+              Records + RAG Evals
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Launch any role immediately with pre-seeded vitals, active prescriptions, doctor alert escalation, and pharmacy formulary stocking.
+          </p>
+          <div className="grid grid-cols-1 gap-2.5 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={() => handleGuestShowcase('patient')}
+              className="justify-between h-auto py-3 px-3.5 text-left hover:border-primary/50"
+            >
+              <div>
+                <div className="text-xs font-semibold text-foreground">Patient Guest (Harpreet Singh)</div>
+                <div className="text-[11px] text-muted-foreground">
+                  Vitals trends, Metformin/Losartan, AI Triage &amp; Critical Escalation
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-primary shrink-0 ml-2">Enter →</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={() => handleGuestShowcase('doctor')}
+              className="justify-between h-auto py-3 px-3.5 text-left hover:border-primary/50"
+            >
+              <div>
+                <div className="text-xs font-semibold text-foreground">Doctor Guest (Dr. Gurpreet Kaur)</div>
+                <div className="text-[11px] text-muted-foreground">
+                  AI SOAP Brief, Patient Condition Q&amp;A &amp; Live Critical Alerts
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-primary shrink-0 ml-2">Enter →</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={() => handleGuestShowcase('pharmacist')}
+              className="justify-between h-auto py-3 px-3.5 text-left hover:border-primary/50"
+            >
+              <div>
+                <div className="text-xs font-semibold text-foreground">Pharmacist Showcase (King Pharmacy)</div>
+                <div className="text-[11px] text-muted-foreground">
+                  Medicine Records, Missing Gap Check, Wholesale Restock &amp; Orders
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-primary shrink-0 ml-2">Enter →</span>
+            </Button>
+          </div>
+        </section>
       </div>
     </div>
   );

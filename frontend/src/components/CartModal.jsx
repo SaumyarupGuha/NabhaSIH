@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { useCart } from '../context/CartContext';
+import { useTranslation } from 'react-i18next';
+import { useCart, resolveUnitPrice } from '../context/CartContext';
 import { Button } from './ui/Button';
 import { X, Plus, Minus, ShoppingCart, Trash2 } from 'lucide-react';
 import api from '../lib/api';
 
 export const CartModal = () => {
+  const { t } = useTranslation('pharmacies');
   const { 
     cartItems, 
     isCartOpen, 
@@ -63,25 +65,6 @@ export const CartModal = () => {
         return;
       }
       
-      const orderPayload = {
-        orderType: 'patient',
-        items: validItems.map(item => ({
-          medicineName: item.name || item.medicineName,
-          quantity: item.quantity || 1,
-          unitPrice: item.unitPrice || parseFloat((item.price || '0').replace('₹', '')),
-          totalPrice: (item.unitPrice || parseFloat((item.price || '0').replace('₹', ''))) * (item.quantity || 1)
-        })),
-        customerInfo: {
-          name: orderData.name,
-          phone: orderData.phone,
-          address: orderData.address
-        },
-        deliveryType: 'delivery',
-        deliveryAddress: orderData.address,
-        coordinates: orderData.coordinates || { lat: 30.7046, lng: 76.1512 },
-        orderedBy: '68ccf820249ad6de413eab2f'
-      };
-
       // Check if user is logged in
       const token = localStorage.getItem('token');
       if (!token) {
@@ -93,7 +76,7 @@ export const CartModal = () => {
         medicines: validItems.map(item => ({
           name: item.name || item.medicineName,
           quantity: item.quantity || 1,
-          price: item.unitPrice || parseFloat((item.price || '0').replace('₹', ''))
+          price: resolveUnitPrice(item)
         })),
         deliveryAddress: orderData.address,
         totalAmount: getCartTotal()
@@ -125,7 +108,7 @@ export const CartModal = () => {
         <div className="flex items-center justify-between p-6 border-b">
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <ShoppingCart className="h-6 w-6" />
-            Medicine Cart ({cartItems.length})
+            {t('cartModal.title', { count: cartItems.length })}
           </h2>
           <button onClick={() => setIsCartOpen(false)} className="text-gray-400 hover:text-gray-600">
             <X className="h-6 w-6" />
@@ -138,7 +121,7 @@ export const CartModal = () => {
               {cartItems.length === 0 ? (
                 <div className="text-center py-8">
                   <ShoppingCart className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-                  <p className="text-gray-500">Your cart is empty</p>
+                  <p className="text-gray-500">{t('cartModal.empty')}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -146,13 +129,17 @@ export const CartModal = () => {
                     <div key={item.name || item.medicineName || index} className="flex items-center justify-between p-4 border rounded-lg">
                       <div className="flex-1">
                         <h3 className="font-medium">{item.name || item.medicineName}</h3>
-                        <p className="text-sm text-gray-600">{item.price || `₹${item.unitPrice}`} each</p>
+                        <p className="text-sm text-gray-600">{item.price || `₹${item.unitPrice}`} {t('cartModal.each')}</p>
                         <span className={`text-xs px-2 py-1 rounded-full ${
                           item.availability === "In Stock" 
                             ? "bg-green-100 text-green-800" 
                             : "bg-orange-100 text-orange-800"
                         }`}>
-                          {item.availability}
+                          {item.availability === 'In Stock'
+                            ? t('inStock')
+                            : item.availability === 'Limited Stock'
+                            ? t('limitedStock')
+                            : t('outOfStock')}
                         </span>
                       </div>
                       
@@ -175,7 +162,7 @@ export const CartModal = () => {
                         
                         <div className="text-right">
                           <p className="font-medium">
-                            ₹{((item.unitPrice || parseFloat((item.price || '0').replace('₹', ''))) * (item.quantity || 1)).toFixed(2)}
+                            ₹{(resolveUnitPrice(item) * (item.quantity || 1)).toFixed(2)}
                           </p>
                         </div>
                         
@@ -191,8 +178,8 @@ export const CartModal = () => {
                   
                   <div className="border-t pt-4">
                     <div className="flex justify-between items-center mb-4">
-                      <span className="text-lg font-semibold">Total: ₹{getCartTotal().toFixed(2)}</span>
-                      <span className="text-sm text-gray-600">+ Delivery charges may apply</span>
+                      <span className="text-lg font-semibold">{t('cartModal.total')}: ₹{getCartTotal().toFixed(2)}</span>
+                      <span className="text-sm text-gray-600">{t('cartModal.deliveryNote')}</span>
                     </div>
                     
                     <div className="flex gap-3">
@@ -201,13 +188,13 @@ export const CartModal = () => {
                         onClick={clearCart}
                         className="flex-1"
                       >
-                        Clear Cart
+                        {t('cartModal.clearCart')}
                       </Button>
                       <Button 
                         onClick={() => setShowCheckout(true)}
                         className="flex-1"
                       >
-                        Proceed to Checkout
+                        {t('cartModal.proceedCheckout')}
                       </Button>
                     </div>
                   </div>
@@ -217,17 +204,17 @@ export const CartModal = () => {
           ) : (
             <div className="p-6">
               <div className="mb-6">
-                <h3 className="text-lg font-semibold mb-2">Order Summary</h3>
+                <h3 className="text-lg font-semibold mb-2">{t('cartModal.orderSummary')}</h3>
                 <div className="bg-gray-50 p-4 rounded-lg">
                   {cartItems.filter(item => item && (item.name || item.medicineName)).map((item, index) => (
                     <div key={item.name || item.medicineName || index} className="flex justify-between text-sm mb-1">
                       <span>{item.name || item.medicineName} x{item.quantity || 1}</span>
-                      <span>₹{((item.unitPrice || parseFloat((item.price || '0').replace('₹', ''))) * (item.quantity || 1)).toFixed(2)}</span>
+                      <span>₹{(resolveUnitPrice(item) * (item.quantity || 1)).toFixed(2)}</span>
                     </div>
                   ))}
                   <div className="border-t pt-2 mt-2 font-semibold">
                     <div className="flex justify-between">
-                      <span>Total</span>
+                      <span>{t('cartModal.total')}</span>
                       <span>₹{getCartTotal().toFixed(2)}</span>
                     </div>
                   </div>
@@ -236,19 +223,19 @@ export const CartModal = () => {
 
               <form onSubmit={handleCheckout} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Full Name</label>
+                  <label className="block text-sm font-medium mb-1">{t('cartModal.fullName')}</label>
                   <input
                     type="text"
                     required
                     value={orderData.name}
                     onChange={(e) => setOrderData({...orderData, name: e.target.value})}
                     className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                    placeholder="Enter your full name"
+                    placeholder={t('cartModal.fullNamePlaceholder')}
                   />
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium mb-1">Phone Number</label>
+                  <label className="block text-sm font-medium mb-1">{t('cartModal.phone')}</label>
                   <input
                     type="tel"
                     required
@@ -260,7 +247,7 @@ export const CartModal = () => {
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium mb-1">Delivery Address</label>
+                  <label className="block text-sm font-medium mb-1">{t('cartModal.address')}</label>
                   <div className="space-y-2">
                     <textarea
                       required
@@ -268,7 +255,7 @@ export const CartModal = () => {
                       onChange={(e) => setOrderData({...orderData, address: e.target.value})}
                       className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                       rows="3"
-                      placeholder="Enter complete delivery address"
+                      placeholder={t('cartModal.addressPlaceholder')}
                     />
                     <Button
                       type="button"
@@ -278,25 +265,25 @@ export const CartModal = () => {
                       disabled={gettingLocation}
                       className="w-full"
                     >
-                      {gettingLocation ? 'Getting Location...' : '📍 Use Current Location'}
+                      {gettingLocation ? t('cartModal.gettingLocation') : t('cartModal.useLocation')}
                     </Button>
                     {orderData.coordinates && (
                       <p className="text-xs text-green-600">
-                        ✓ Location detected for accurate pharmacy assignment
+                        ✓ {t('cartModal.locationDetected')}
                       </p>
                     )}
                   </div>
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium mb-1">Payment Method</label>
+                  <label className="block text-sm font-medium mb-1">{t('cartModal.paymentMethod')}</label>
                   <select
                     value={orderData.paymentMethod}
                     onChange={(e) => setOrderData({...orderData, paymentMethod: e.target.value})}
                     className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                   >
-                    <option value="cod">Cash on Delivery</option>
-                    <option value="online">Online Payment</option>
+                    <option value="cod">{t('cartModal.cod')}</option>
+                    <option value="online">{t('cartModal.online')}</option>
                   </select>
                 </div>
                 
@@ -307,10 +294,10 @@ export const CartModal = () => {
                     onClick={() => setShowCheckout(false)}
                     className="flex-1"
                   >
-                    Back to Cart
+                    {t('cartModal.backToCart')}
                   </Button>
                   <Button type="submit" className="flex-1">
-                    Place Order - ₹{getCartTotal().toFixed(2)}
+                    {t('cartModal.placeOrder')} - ₹{getCartTotal().toFixed(2)}
                   </Button>
                 </div>
               </form>
